@@ -33,3 +33,5 @@ cors
 typescript
 
 nodemon
+
+angluar

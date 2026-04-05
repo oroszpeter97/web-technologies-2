@@ -1,0 +1,197 @@
+<div class="app">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-brand" (click)="closeModal()">🍳 RecipeBook</div>
+    <div class="navbar-actions">
+      @if (isLoggedIn()) {
+        <span class="welcome">Hello, {{ currentUser()?.username }}</span>
+        <button class="btn btn-outline" (click)="openCreate()">+ New Recipe</button>
+        <button class="btn btn-ghost" (click)="logout()">Logout</button>
+      } @else {
+        <button class="btn btn-outline" (click)="openLogin()">Login</button>
+        <button class="btn btn-primary" (click)="openRegister()">Register</button>
+      }
+    </div>
+  </nav>
+
+  <!-- Flash messages -->
+  @if (successMessage()) {
+    <div class="alert alert-success">{{ successMessage() }}</div>
+  }
+  @if (errorMessage() && view() === 'home') {
+    <div class="alert alert-error">{{ errorMessage() }}</div>
+  }
+
+  <!-- Recipe list (always visible) -->
+  @if (view() === 'home') {
+    <main class="main">
+      <div class="hero">
+        <h1>Discover Recipes</h1>
+        <p>Browse community recipes or share your own.</p>
+      </div>
+
+      @if (recipes().length === 0) {
+        <div class="empty-state">
+          <p>No recipes yet. Be the first to add one!</p>
+        </div>
+      } @else {
+        <div class="recipe-grid">
+          @for (recipe of recipes(); track recipe._id) {
+            <div class="recipe-card">
+              <div class="recipe-card-header">
+                <h2>{{ recipe.title }}</h2>
+                @if (isOwner(recipe)) {
+                  <div class="card-actions">
+                    <button class="btn-edit" (click)="openEdit(recipe)" title="Edit recipe">✎</button>
+                    <button class="btn-delete" (click)="deleteRecipe(recipe._id)" title="Delete recipe">✕</button>
+                  </div>
+                }
+              </div>
+              <p class="recipe-description">{{ recipe.description }}</p>
+              <p class="recipe-author">by {{ recipe.ownerUsername ?? 'Unknown' }}</p>
+              <div class="recipe-details">
+                <div class="recipe-section">
+                  <h3>Ingredients</h3>
+                  <ul>
+                    @for (ing of recipe.ingredients; track ing) {
+                      <li>{{ ing }}</li>
+                    }
+                  </ul>
+                </div>
+                <div class="recipe-section">
+                  <h3>Instructions</h3>
+                  <p class="instructions">{{ recipe.instructions }}</p>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </main>
+  }
+
+  <!-- Login modal -->
+  @if (view() === 'login') {
+    <div class="modal-overlay" (click)="closeModal()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h2>Login</h2>
+        <form (ngSubmit)="login()">
+          <div class="form-group">
+            <label for="login-id">Username or Email</label>
+            <input id="login-id" type="text" [(ngModel)]="loginForm.identifier" name="identifier" required placeholder="Username or email" />
+          </div>
+          <div class="form-group">
+            <label for="login-pw">Password</label>
+            <input id="login-pw" type="password" [(ngModel)]="loginForm.password" name="password" required placeholder="Password" />
+          </div>
+          @if (errorMessage()) {
+            <div class="form-error">{{ errorMessage() }}</div>
+          }
+          @if (successMessage()) {
+            <div class="form-success">{{ successMessage() }}</div>
+          }
+          <button type="submit" class="btn btn-primary btn-full">Login</button>
+        </form>
+        <p class="modal-footer">Don't have an account? <a (click)="openRegister()">Register</a></p>
+      </div>
+    </div>
+  }
+
+  <!-- Register modal -->
+  @if (view() === 'register') {
+    <div class="modal-overlay" (click)="closeModal()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h2>Create Account</h2>
+        <form (ngSubmit)="register()">
+          <div class="form-group">
+            <label for="reg-user">Username</label>
+            <input id="reg-user" type="text" [(ngModel)]="registerForm.username" name="username" required placeholder="Choose a username" />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" [(ngModel)]="registerForm.email" name="email" required placeholder="Your email address" />
+          </div>
+          <div class="form-group">
+            <label for="reg-pw">Password</label>
+            <input id="reg-pw" type="password" [(ngModel)]="registerForm.password" name="password" required placeholder="Choose a password" />
+          </div>
+          @if (errorMessage()) {
+            <div class="form-error">{{ errorMessage() }}</div>
+          }
+          <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+        </form>
+        <p class="modal-footer">Already have an account? <a (click)="openLogin()">Login</a></p>
+      </div>
+    </div>
+  }
+
+  <!-- Edit recipe modal -->
+  @if (view() === 'edit') {
+    <div class="modal-overlay" (click)="closeModal()">
+      <div class="modal modal-large" (click)="$event.stopPropagation()">
+        <h2>Edit Recipe</h2>
+        <form (ngSubmit)="saveEdit()">
+          <div class="form-group">
+            <label for="e-title">Title</label>
+            <input id="e-title" type="text" [(ngModel)]="editForm.title" name="title" required placeholder="Recipe title" />
+          </div>
+          <div class="form-group">
+            <label for="e-desc">Description</label>
+            <textarea id="e-desc" [(ngModel)]="editForm.description" name="description" required placeholder="Brief description" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="e-ing">Ingredients <span class="hint">(one per line)</span></label>
+            <textarea id="e-ing" [(ngModel)]="editForm.ingredientsRaw" name="ingredientsRaw" required placeholder="2 cups flour&#10;1 tsp salt&#10;3 eggs" rows="5"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="e-inst">Instructions</label>
+            <textarea id="e-inst" [(ngModel)]="editForm.instructions" name="instructions" required placeholder="Step-by-step instructions..." rows="5"></textarea>
+          </div>
+          @if (errorMessage()) {
+            <div class="form-error">{{ errorMessage() }}</div>
+          }
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" (click)="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Create recipe modal -->
+  @if (view() === 'create') {
+    <div class="modal-overlay" (click)="closeModal()">
+      <div class="modal modal-large" (click)="$event.stopPropagation()">
+        <h2>New Recipe</h2>
+        <form (ngSubmit)="createRecipe()">
+          <div class="form-group">
+            <label for="c-title">Title</label>
+            <input id="c-title" type="text" [(ngModel)]="createForm.title" name="title" required placeholder="Recipe title" />
+          </div>
+          <div class="form-group">
+            <label for="c-desc">Description</label>
+            <textarea id="c-desc" [(ngModel)]="createForm.description" name="description" required placeholder="Brief description" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="c-ing">Ingredients <span class="hint">(one per line)</span></label>
+            <textarea id="c-ing" [(ngModel)]="createForm.ingredientsRaw" name="ingredientsRaw" required placeholder="2 cups flour&#10;1 tsp salt&#10;3 eggs" rows="5"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="c-inst">Instructions</label>
+            <textarea id="c-inst" [(ngModel)]="createForm.instructions" name="instructions" required placeholder="Step-by-step instructions..." rows="5"></textarea>
+          </div>
+          @if (errorMessage()) {
+            <div class="form-error">{{ errorMessage() }}</div>
+          }
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" (click)="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Publish Recipe</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+</div>
